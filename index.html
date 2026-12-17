@@ -13,6 +13,9 @@ main{width:92%;max-width:1080px;margin:28px auto 60px}h1,h2,p{margin:0}h1{font-s
 [hidden]{display:none!important}
 #ongoing{width:100%;margin-top:12px;padding:12px;background:#ddeee5;color:#175441;font-weight:600;font-variant-numeric:tabular-nums}
 .duration{grid-template-columns:36px 1fr 102px 64px 46px;gap:8px}.duration output{font-size:15px}.watch{font:600 16px/2.1 Consolas,monospace;text-align:center;background:#f4f6f2;border-radius:10px}
+.keyready{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin-top:8px}
+.keyready .dot{width:7px;height:7px;border-radius:50%;background:#479779;flex:none}
+.keyrow{display:flex;gap:8px;align-items:center}
 .run,.history button.run{border:none;border-radius:10px;cursor:pointer;font-weight:600;background:#e6f2eb;color:#145b46;font-size:14px;padding:8px 12px;margin:0;width:auto;white-space:nowrap;text-align:center}
 .run.stop{color:#a34834;background:#fff0e8}.run:enabled:hover{background:#d2e8db}
 #memo{padding:22px}#memo textarea{height:106px;margin:12px 0}#memo img{width:100%;max-height:28vh;object-fit:contain;border-radius:12px;margin-bottom:12px}#memo small{display:block;margin:10px 0}#memo #pick{display:none}#warning,#removeMemo{color:#a34834;font-size:14px}
@@ -113,7 +116,19 @@ body.locked{overflow:hidden}
 <small>各服务商的密钥单独管理。仅在确认估算时发送所选记录，费用按所选服务商的规则计算。</small>
 <label><input type="checkbox" style="display:inline;width:auto;accent-color:#205e49" id="remember"> <span id="rememberText"></span></label>
 <small id="keyState" role="status"></small>
-<button class="primary" id="useKey">确认使用</button><button id="forgetKey">清除密钥</button></dialog>
+<button class="primary" id="useKey">确认使用</button><button id="forgetKey">清除密钥</button>
+<hr>
+<div class="row"><h2>数据</h2></div>
+<button id="exportData">导出数据</button>
+<label class="run" for="importFile" style="display:block;text-align:center;margin:8px 0">导入数据</label>
+<input id="importFile" type="file" accept=".json,application/json" hidden>
+<div class="row"><h2>同步到 Notion</h2></div>
+<div id="notionKeyArea"></div>
+<label>运动·无氧库 ID<input id="notionDbStrength" autocomplete="off" spellcheck="false"></label>
+<label>运动·有氧库 ID<input id="notionDbCardio" autocomplete="off" spellcheck="false"></label>
+<label>饮食记录库 ID<input id="notionDbDiet" autocomplete="off" spellcheck="false"></label>
+<button class="primary" id="notionSyncAll">立即同步</button>
+<div id="notionState" role="status"></div></dialog>
 <dialog id="meal"><div class="row"><h2 id="mealTitle"></h2><button onclick="mealDialog.close()">关闭</button></div>
 <div class="row"><b id="mealProvider"></b><button id="changeProvider" class="link">切换服务</button></div>
 <small>确认后将所选内容发送给上方服务商，可能产生费用。新估算将替换本餐上次结果。</small>
@@ -220,10 +235,12 @@ function phoneUpdate(row,p,d){
   if(!['strength','cardio'].includes(p.section)||!Array.isArray(p.items)||p.items.length>50)throw Error()
   if(p.section==='strength')for(let it of p.items){
    let m=it.metric||'weight_reps' // 旧存档无 metric 按 weight_reps
-   if(Object.keys(it).some(k=>!['name','w','sets','metric'].includes(k))||!['weight_reps','reps','time'].includes(m)||typeof it.name!=='string'||!it.name||it.name.length>30
+   if(Object.keys(it).some(k=>!['name','w','sets','metric','ws'].includes(k))||!['weight_reps','reps','time'].includes(m)||typeof it.name!=='string'||!it.name||it.name.length>30
     ||!Number.isFinite(it.w)||it.w<0||it.w>500||(m!=='weight_reps'&&it.w!==0)
     ||!Array.isArray(it.sets)||it.sets.length<1||it.sets.length>12
-    ||it.sets.some(r=>!Number.isInteger(r)||r<1||r>(m==='time'?3600:200)))throw Error()
+    ||it.sets.some(r=>!Number.isInteger(r)||r<1||r>(m==='time'?3600:200))
+    ||('ws'in it&&(m!=='weight_reps'||!Array.isArray(it.ws)||it.ws.length!==it.sets.length
+    ||it.ws.some(x=>!Number.isFinite(x)||x<0||x>500))))throw Error()
   }
   if(p.section==='cardio')for(let it of p.items){
    // 羽毛球可带 kcal/avgHr/note（后期华为运动健康自动带入同字段），其余项目只有时长
@@ -778,6 +795,11 @@ let canSave=false
 const setupDialog=$('#apiSettings'),mealDialog=$('#meal'),selector=$('#provider')
 function configured(id=provider){return sessionKeys.has(id)||savedKeys.has(id)}
 async function keyRequest(action,id,key=''){
+ if(id==='notion'&&mobile){
+  if(action==='save'&&!Rixu.setNotionKey(key))throw Error()
+  if(action==='clear'&&!Rixu.setNotionKey(''))throw Error()
+  return {saved:!!(Rixu.hasNotionKey&&Rixu.hasNotionKey()),supported:!!Rixu.setNotionKey}
+ }
  if(mobile){
   if(action!=='status'&&!Rixu.updateProvider(id,action,key))throw Error()
   return {saved:!!Rixu.hasProvider&&Rixu.hasProvider(id),active:(Rixu.activeProvider&&Rixu.activeProvider())||'deepseek',supported:!!Rixu.updateProvider}
@@ -819,6 +841,7 @@ async function settings(){
  }
  selector.value=provider
  showProvider()
+ renderNotionSettings()
  setupDialog.showModal()
 }
 selector.onchange=showProvider
@@ -975,9 +998,201 @@ async function refreshDiary(){
   }
  }catch(err){toast('无法刷新，请检查本地服务')}finally{refreshing=false}
 }
+const store={get(k,d){try{let v=localStorage.getItem('rixu_'+k);return v?JSON.parse(v):d}catch(err){return d}},set(k,v){try{localStorage.setItem('rixu_'+k,JSON.stringify(v))}catch(err){}},del(k){try{localStorage.removeItem('rixu_'+k)}catch(err){}}}
+// ===== 数据导出 / 导入 / Notion 直连同步（2.9）=====
+const NOTION_DEFAULTS={strength:'4261cbde-4d94-81b4-b4a4-d92387f28edd',diet:'4261cbde-4d94-81a5-a5d2-e10a2f6b707b',cardio:'4261cbde-4d94-816e-92ea-eceda7bf1d88'}
+let notionSaved=false,notionKeyEditing=false,notionSyncing=false
+const notionCfg=()=>({...NOTION_DEFAULTS,...store.get('notion_cfg',{})})
+function exportPayload(){
+ let days={}
+ for(let[d,row]of Object.entries(db.days)){let{scores,legacy,...rest}=row;days[d]=rest}
+ return {app:'rixu',version:'3.2',exportedAt:new Date().toISOString(),days,plans:db.plans}
+}
+function doExport(){
+ let name='rixu-'+fmt(current())+'.json',text=JSON.stringify(exportPayload(),null,1)
+ if(mobile){
+  toast((Rixu.exportData&&Rixu.exportData(text,name))?'已导出到下载文件夹':'导出失败，请重试')
+ }else{
+  let a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('已导出')
+ }
+}
+// 导入合并：板块记录并集去重，其余本地优先、空缺补入，不丢数据
+function mergeDays(local,inc){
+ for(let[d,row]of Object.entries(inc||{})){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||typeof row!=='object'||!row)continue
+  let cur=local[d]||(local[d]=blank())
+  for(let sec of['strength','diet','cardio','study'])if(Array.isArray(row[sec])){
+   let items=cur[sec]||(cur[sec]=[]),seen=new Set(items.map(x=>JSON.stringify(x)))
+   for(let x of row[sec].slice(0,50))if(!seen.has(JSON.stringify(x))){items.push(x);seen.add(JSON.stringify(x))}
+   cur[sec]=items.slice(0,50)
+  }
+  for(let k of['events','minutes','timers','energy'])if(row[k]&&typeof row[k]==='object'){
+   cur[k]=cur[k]||{};for(let[kk,vv]of Object.entries(row[k]))if(!(kk in cur[k]))cur[k][kk]=vv
+  }
+  if(Array.isArray(row.memories)){
+   cur.memories=cur.memories||[];let ids=new Set(cur.memories.map(m=>m.id))
+   cur.memories.push(...row.memories.filter(m=>m&&!ids.has(m.id)))
+  }
+  if(!cur.note&&typeof row.note==='string')cur.note=row.note.slice(0,500)
+ }
+ return local
+}
+async function doImport(file){
+ let payload
+ try{payload=JSON.parse(await file.text())}catch(err){return toast('文件不是有效的 JSON')}
+ if(!payload||typeof payload.days!=='object')return toast('不是日序导出文件')
+ try{
+  if(mobile){
+   let days=mergeDays(JSON.parse(Rixu.read()),payload.days)
+   if(!Rixu.save(JSON.stringify(days)))throw Error()
+   let plans=JSON.parse(Rixu.plans())
+   for(let[d,items]of Object.entries(payload.plans||{})){
+    plans[d]=plans[d]||[];let ids=new Set(plans[d].map(t=>t.id))
+    plans[d].push(...items.filter(t=>t&&!ids.has(t.id)))
+   }
+   Rixu.savePlans(JSON.stringify(plans))
+   db=await api()
+  }else{
+   let r=await fetch('/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+   if(!r.ok)throw Error()
+   db=await api()
+  }
+  render();toast('导入完成')
+ }catch(err){toast('导入失败，请重试')}
+}
+//NOTION-MAP-START 字段映射（2026-12-16 核查真实结构：运动页下分无氧「训练记录」库与有氧「有氧记录」库，饮食页下「饮食记录」库；strength→无氧、cardio→有氧、diet→饮食；无对应字段的不硬塞）
+const PART_CN={chest:'胸',back:'背',shoulder:'肩',biceps:'肱二头',triceps:'肱三头',core:'核心',quad:'腿',ham:'腿',glute:'腿',calf:'腿'}
+const CARDIO_TYPE={'羽毛球':'羽毛球','户外骑行':'骑行','动感单车':'骑行','户外跑步':'跑步','跑步机':'跑步','徒步登山':'徒步'}
+const nTitle=t=>({title:[{text:{content:String(t).slice(0,200)}}]})
+const nText=t=>({rich_text:[{text:{content:String(t).slice(0,2000)}}]})
+const nNum=n=>({number:n}),nDate=d=>({date:{start:d}})
+function notionProps(sec,item,day,lib){
+ if(sec==='strength'){
+  let m=item.metric||'weight_reps',e=(lib||[]).find(x=>x[0]===item.name)
+  let ws=sportPanel.itemWs(item)
+  let p={'动作':nTitle(item.name),'日期':nDate(day),'组数':nNum(item.sets.length),
+   '次数':nNum(item.sets[0]),'备注':nText('每组 '+(m==='weight_reps'
+    ?item.sets.map((v,i)=>ws[i]+'kg×'+v).join('/')
+    :item.sets.map(v=>m==='time'?v+'秒':v).join('/')))}
+  if(m==='weight_reps')p['重量kg']=nNum(Math.max(...ws))
+  if(e&&PART_CN[e[2]])p['部位']={multi_select:[{name:PART_CN[e[2]]}]}
+  return p
+ }
+ if(sec==='diet')return{'餐次记录':nTitle(item.name),'食物':nText(item.name),
+  '热量kcal':nNum(item.kcal),'蛋白质g':nNum(item.protein),'日期':nDate(day)}
+ let note=[item.note,item.avgHr?'平均心率 '+item.avgHr+' bpm':''].filter(Boolean).join(' · ')
+ let p={'项目':nTitle(item.name),'日期':nDate(day),'时长分':nNum(item.minutes),
+  '类型':{select:{name:CARDIO_TYPE[item.name]||'其他'}}}
+ if(item.kcal)p['消耗kcal']=nNum(item.kcal)
+ if(note)p['备注']=nText(note)
+ return p
+}
+//NOTION-MAP-END
+async function notionApi(method,path,body){
+ if(mobile)return new Promise((res,rej)=>{
+  let id='cb'+Date.now()+Math.random();window.__rixuCb=window.__rixuCb||{}
+  window.__rixuCb[id]=t=>{try{res(JSON.parse(t))}catch(err){rej(Error())}}
+  setTimeout(()=>rej(Error()),40000);Rixu.notion(method,path,body?JSON.stringify(body):'',id)})
+ let r=await fetch('/notion',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({method,path,body:body||null})})
+ if(!r.ok)throw Error()
+ return r.json()
+}
+async function notionDataSource(sec){
+ let cache=store.get('notion_ds',{}),dbId=notionCfg()[sec]
+ if(cache[sec]&&cache[sec].db===dbId)return cache[sec].ds
+ let r=await notionApi('GET','databases/'+dbId)
+ if(r.status!==200)throw Error('db'+r.status)
+ let ds=r.body.data_sources&&r.body.data_sources[0]&&r.body.data_sources[0].id
+ if(!ds)throw Error('nods')
+ cache[sec]={db:dbId,ds};store.set('notion_ds',cache)
+ return ds
+}
+function notionEnqueue(d,sec){
+ if(!notionSaved||!['strength','diet','cardio'].includes(sec))return
+ let q=store.get('notion_queue',[])
+ if(!q.some(x=>x.day===d&&x.sec===sec))q.push({day:d,sec})
+ store.set('notion_queue',q);notionProcess()
+}
+async function notionSyncDay(d,sec){
+ if(!db)throw Error('nodb')
+ let items=(db.days[d]&&db.days[d][sec])||[],pages=store.get('notion_pages',{}),ds=await notionDataSource(sec)
+ let seen={},keys=new Set()
+ for(let item of items){
+  let occ=(seen[item.name]=(seen[item.name]||0)+1),key=d+'|'+sec+'|'+item.name+'|'+occ
+  keys.add(key)
+  let props=notionProps(sec,item,d,sportPanel.EX_LIB),pageId=pages[key]
+  if(pageId){
+   let r=await notionApi('PATCH','pages/'+pageId,{properties:props})
+   if(r.status===404){delete pages[key];pageId=null}else if(r.status!==200)throw Error('patch'+r.status)
+  }
+  if(!pageId){
+   let r=await notionApi('POST','pages',{parent:{data_source_id:ds},properties:props})
+   if(r.status!==200)throw Error('create'+r.status)
+   pages[key]=r.body.id
+  }
+ }
+ for(let key of Object.keys(pages)){
+  if(key.startsWith(d+'|'+sec+'|')&&!keys.has(key)){
+   let r=await notionApi('PATCH','pages/'+pages[key],{archived:true})
+   if(r.status===200||r.status===404)delete pages[key]
+  }
+ }
+ store.set('notion_pages',pages)
+}
+async function notionProcess(manual=false){
+ if(notionSyncing||!notionSaved)return
+ let q=store.get('notion_queue',[])
+ if(!q.length){if(manual)toast('已是最新');return}
+ notionSyncing=true;let failed=[]
+ for(let job of q){
+  try{await notionSyncDay(job.day,job.sec)}catch(err){failed.push(job)}
+ }
+ store.set('notion_queue',failed);notionSyncing=false
+ let el=$('#notionState')
+ if(el)el.textContent=failed.length?'待同步 '+failed.length+' 项，下次打开自动重试':'已同步'
+ if(manual)toast(failed.length?'同步失败，已排队重试':'已同步到 Notion')
+}
+function renderNotionSettings(){
+ let cfg=notionCfg()
+ $('#notionDbStrength').value=cfg.strength;$('#notionDbDiet').value=cfg.diet;$('#notionDbCardio').value=cfg.cardio
+ $('#notionKeyArea').innerHTML=notionSaved&&!notionKeyEditing
+  ?'<div class="keyready"><span class="dot"></span><span>Notion 已连接</span><button class="link" id="editNotionKey">更换</button></div>'
+  :`<div class="keyrow"><input class="field" id="notionToken" type="password" autocomplete="off" placeholder="Notion API Token">
+    <button class="run" id="saveNotionKey">保存</button>
+    ${notionSaved?'<button class="link" id="clearNotionKey">清除</button><button class="link" id="cancelNotionKey">取消</button>':''}</div>`
+ let q=store.get('notion_queue',[])
+ $('#notionState').textContent=q.length?'待同步 '+q.length+' 项':''
+ if($('#editNotionKey'))$('#editNotionKey').onclick=()=>{notionKeyEditing=true;renderNotionSettings();$('#notionToken')&&$('#notionToken').focus()}
+ if($('#cancelNotionKey'))$('#cancelNotionKey').onclick=()=>{notionKeyEditing=false;renderNotionSettings()}
+ if($('#saveNotionKey'))$('#saveNotionKey').onclick=async()=>{
+  let v=$('#notionToken').value.trim()
+  if(!/^[A-Za-z0-9._-]{8,256}$/.test(v))return toast('Token 格式不对')
+  try{await keyRequest('save','notion',v);notionSaved=true;notionKeyEditing=false;renderNotionSettings();toast('Token 已加密保存')}
+  catch(err){toast('保存失败，请重试')}
+ }
+ if($('#clearNotionKey'))$('#clearNotionKey').onclick=async()=>{
+  try{await keyRequest('clear','notion','');notionSaved=false;notionKeyEditing=false;renderNotionSettings();toast('Token 已清除')}
+  catch(err){toast('清除失败，请重试')}
+ }
+}
+$('#exportData').onclick=doExport
+$('#importFile').onchange=e=>{if(e.target.files[0])doImport(e.target.files[0]);e.target.value=''}
+$('#notionSyncAll').onclick=()=>{
+ store.set('notion_cfg',{strength:$('#notionDbStrength').value.trim()||NOTION_DEFAULTS.strength,
+  diet:$('#notionDbDiet').value.trim()||NOTION_DEFAULTS.diet,
+  cardio:$('#notionDbCardio').value.trim()||NOTION_DEFAULTS.cardio})
+ if(!notionSaved)return toast('先保存 Notion Token')
+ for(let[d,row]of Object.entries(db.days))for(let sec of['strength','diet','cardio'])
+  if(row[sec]&&row[sec].length)notionEnqueue(d,sec)
+ notionProcess(true)
+}
+;(async()=>{try{notionSaved=(await keyRequest('status','notion','')).saved;notionProcess()}catch(err){}})()
 setInterval(()=>{if(!document.hidden)refreshDiary()},30000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDiary()})
-api().then(r=>{db=r;day=db.today;render()
+api().then(r=>{db=r;day=db.today;render();notionProcess()
  if(mobile&&Rixu.firstReview&&Rixu.firstReview())$('#usage').showModal()
 }).catch(()=>toast('读取失败，请重新打开日序'))
 </script></html>

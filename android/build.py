@@ -17,11 +17,11 @@ for asset in ('index.html','sport.js','sport.css'):
     shutil.copyfile(root.parent/asset,out/'assets'/asset)
 run(jdk/'javac','-encoding','UTF-8','--release','8','-cp',jar,'-d','classes',root/'Main.java',root/'Review.java')
 run(jdk/'java','-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','28','--lib',jar,'--output','dex',*list((out/'classes').rglob('*.class')))
-run(tools/'aapt2.exe','compile','--dir',root/'res','-o','res.zip')
-run(tools/'aapt2.exe','link','res.zip','-I',jar,'--manifest',root/'AndroidManifest.xml','-A','assets','-o','raw.apk')
+run(tools/('aapt2.exe' if os.name=='nt' else 'aapt2'),'compile','--dir',root/'res','-o','res.zip')
+run(tools/('aapt2.exe' if os.name=='nt' else 'aapt2'),'link','res.zip','-I',jar,'--manifest',root/'AndroidManifest.xml','-A','assets','-o','raw.apk')
 with zipfile.ZipFile(out/'raw.apk','a') as z:
     z.write(out/'dex/classes.dex','classes.dex')
-run(tools/'zipalign.exe','-f','4','raw.apk','aligned.apk')
+run(tools/('zipalign.exe' if os.name=='nt' else 'zipalign'),'-f','4','raw.apk','aligned.apk')
 key=out/'release.p12'
 pwd=out/'signing.local'
 if not key.exists():

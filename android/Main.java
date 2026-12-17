@@ -10,6 +10,9 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.*;
 import android.widget.FrameLayout;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import org.json.*;
 
 public class Main extends Activity {
     private WebView view;
@@ -23,6 +26,7 @@ public class Main extends Activity {
         frame.addView(view);
         setContentView(frame);
         view.getSettings().setJavaScriptEnabled(true);
+        view.getSettings().setDomStorageEnabled(true); // Notion 配置/同步队列存 localStorage；密钥走原生 prefs/Keystore 加密
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
         view.getSettings().setBlockNetworkLoads(true);
@@ -30,7 +34,10 @@ public class Main extends Activity {
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams args){
                 if(picker!=null) picker.onReceiveValue(null);
                 picker=cb;
-                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                String[] types=args.getAcceptTypes();
+                boolean json=false;
+                if(types!=null)for(String t:types)if(t!=null&&t.contains("json"))json=true;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(json?"*/*":"image/*");
                 try {startActivityForResult(i,31);}
                 catch(ActivityNotFoundException ex){picker=null;cb.onReceiveValue(null);}
                 return true;
@@ -190,6 +197,76 @@ public class Main extends Activity {
         }
         @JavascriptInterface public void removePhoto(String id){
             try{file(id).delete();}catch(Exception ignored){}
+        }
+        private boolean setCipher(String pref,String provider,String value){
+            if(value.isEmpty())return prefs.edit().remove(pref).commit();
+            if(!value.matches("[A-Za-z0-9._-]{8,256}"))return false;
+            try{
+                javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true,provider));
+                String payload=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+
+                    Base64.encodeToString(c.doFinal(value.getBytes("UTF-8")),Base64.NO_WRAP);
+                return prefs.edit().putString(pref,payload).commit();
+            }catch(Exception e){return false;}
+        }
+        private String savedCipher(String pref,String provider) throws Exception {
+            String[] parts=prefs.getString(pref,"").split("[.]");
+            javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false,provider),
+                new javax.crypto.spec.GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
+            return new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
+        }
+        @JavascriptInterface public boolean hasNotionKey(){return prefs.contains("notionCipher");}
+        @JavascriptInterface public boolean setNotionKey(String value){return setCipher("notionCipher","notion",value);}
+        @JavascriptInterface public boolean exportData(String json,String name){
+            // 导出到系统下载文件夹（MediaStore，无需存储权限）
+            try{
+                android.content.ContentValues v=new android.content.ContentValues();
+                v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME,name);
+                v.put(android.provider.MediaStore.Downloads.MIME_TYPE,"application/json");
+                v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS);
+                Uri uri=getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,v);
+                if(uri==null)return false;
+                try(OutputStream os=getContentResolver().openOutputStream(uri)){
+                    os.write(json.getBytes(StandardCharsets.UTF_8));
+                }
+                return true;
+            }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public void notion(String method,String path,String body,String cbId){
+            // Notion 直连：原生 HTTPS 转发，Token 只从 Keystore 加密存储读取
+            new Thread(() -> {
+                String out="{\"status\":0,\"body\":{}}";
+                try {
+                    if(!path.matches("(databases/[0-9a-f-]{32,36}|pages(/[0-9a-f-]{32,36})?)")
+                        || !(method.equals("GET")||method.equals("POST")||method.equals("PATCH")))
+                        throw new IOException();
+                    HttpURLConnection c=(HttpURLConnection)new URL(
+                        "https://api.notion.com/v1/"+path).openConnection();
+                    c.setRequestMethod(method);
+                    c.setConnectTimeout(15000); c.setReadTimeout(30000);
+                    c.setRequestProperty("Authorization","Bearer "+savedCipher("notionCipher","notion"));
+                    c.setRequestProperty("Notion-Version","2025-09-03");
+                    c.setRequestProperty("Content-Type","application/json");
+                    if(!body.isEmpty()){
+                        c.setDoOutput(true);
+                        try(OutputStream os=c.getOutputStream()){os.write(body.getBytes(StandardCharsets.UTF_8));}
+                    }
+                    int status=c.getResponseCode();
+                    InputStream in=status<400?c.getInputStream():c.getErrorStream();
+                    String text="{}";
+                    if(in!=null)try(ByteArrayOutputStream b=new ByteArrayOutputStream()){
+                        byte[] buf=new byte[8192];int n;
+                        while((n=in.read(buf))>0&&b.size()<1000000)b.write(buf,0,n);
+                        text=b.toString("UTF-8");
+                    }
+                    out=new JSONObject().put("status",status)
+                        .put("body",new JSONObject(text)).toString();
+                } catch(Exception ignored) {}
+                String js="window.__rixuCb&&window.__rixuCb["+JSONObject.quote(cbId)+"]("
+                    +JSONObject.quote(out)+")";
+                runOnUiThread(()->view.evaluateJavascript(js,null));
+            }).start();
         }
         @JavascriptInterface public String read() {return prefs.getString("entries","{}");}
         @JavascriptInterface public boolean save(String s) {return prefs.edit().putString("entries",s).commit();}

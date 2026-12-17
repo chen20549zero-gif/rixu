@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.rixu.journal" android:versionCode="11" android:versionName="3.0.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.rixu.journal" android:versionCode="16" android:versionName="3.2">
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
