@@ -1,0 +1,67 @@
+name: Rixu release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'chen20549zero-gif/rixu' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build without release credentials
+        env:
+          RIXU_BUILD: ${{ runner.temp }}/build
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          python3 android/build.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned-intermediate
+          path: ${{ runner.temp }}/build/aligned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: rixu-release
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unsigned-intermediate
+      - name: Check package
+        run: |
+          set -euo pipefail
+          sdkmanager "build-tools;35.0.0"
+          info=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging aligned.apk | sed -n '1p')
+          echo "$info"
+          [[ "$info" == "package: name='cn.rixu.journal' "* ]]
+      - name: Sign and verify original certificate
+        env:
+          RIXU_KEYSTORE_BASE64: ${{ secrets.RIXU_KEYSTORE_BASE64 }}
+          RIXU_STORE_PASSWORD: ${{ secrets.RIXU_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$RIXU_KEYSTORE_BASE64" && test -n "$RIXU_STORE_PASSWORD" || exit 1
+          key=$(mktemp "$RUNNER_TEMP/rixu.XXXXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$RIXU_KEYSTORE_BASE64" | base64 --decode > "$key"
+          unset RIXU_KEYSTORE_BASE64
+          tool="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$tool" sign --ks "$key" --ks-type PKCS12 --ks-key-alias rixu --ks-pass env:RIXU_STORE_PASSWORD --out Rixu.apk aligned.apk
+          unset RIXU_STORE_PASSWORD
+          actual=$("$tool" verify --print-certs Rixu.apk | awk '/^Signer #1 certificate SHA-256 digest: / {print $NF}')
+          test "$actual" = "198ce061d367c56246dcff89d9683715c0c199c55709636b24344fe6a1c19993"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Rixu-signed
+          path: Rixu.apk
+          if-no-files-found: error
+          retention-days: 14
