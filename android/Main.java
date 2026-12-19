@@ -73,6 +73,37 @@ public class Main extends Activity {
     }
     @Override public void onDestroy() {updater.close();view.destroy();super.onDestroy();}
     public final class Bridge {
+        private boolean scanning;
+        @JavascriptInterface public synchronized void scanScreen() {
+            if (scanning || !access()) return;
+            scanning = true;
+            new Thread(() -> {
+                long end = now();
+                JSONArray events = new JSONArray();
+                boolean ok = false;
+                try {
+                    UsageEvents history = getSystemService(UsageStatsManager.class)
+                        .queryEvents(end - 72L*3600000, end+1);
+                    UsageEvents.Event event = new UsageEvents.Event();
+                    while (history != null && history.hasNextEvent()) {
+                        history.getNextEvent(event);
+                        int type = event.getEventType();
+                        // Only screen transitions leave the bridge. Zero breaks a session on reboot.
+                        if (type == UsageEvents.Event.SCREEN_INTERACTIVE) events.put(event.getTimeStamp());
+                        else if (type == UsageEvents.Event.SCREEN_NON_INTERACTIVE) events.put(-event.getTimeStamp());
+                        else if (type == UsageEvents.Event.DEVICE_SHUTDOWN || type == UsageEvents.Event.DEVICE_STARTUP)
+                            events.put(0);
+                    }
+                    ok = history != null;
+                } catch (RuntimeException unavailable) { /* Keep existing records. */ }
+                String payload = ok ? events.toString() : "null";
+                synchronized (Bridge.this) { scanning = false; }
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && !isFinishing() && access())
+                        view.evaluateJavascript("window.onScreenHistory && window.onScreenHistory("+payload+","+end+")",null);
+                });
+            }, "RixuScreen").start();
+        }
         @JavascriptInterface public void checkUpdate(){ runOnUiThread(() -> updater.check(true)); }
         @JavascriptInterface public boolean firstReview(){
             if(prefs.getBoolean("reviewPrompted",false))return false;

@@ -78,25 +78,39 @@ dialog:not([open]){display:none}
 dialog.compatDialog[open]{display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;overflow:auto;z-index:2001;box-shadow:0 0 0 200vmax rgba(19,40,33,.42);background:#fff}
 #training.compatDialog[open]{animation:none}
 body.locked{overflow:hidden}
+#weightPanel{border-block:1px solid #dce7df;margin:16px 0;padding:16px 0}
+.ratioFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ratioFields label{text-align:center;color:#205e49;font-size:14px}
+.ratioFields input{display:block;box-sizing:border-box;width:100%;margin:5px 0;padding:9px;text-align:center;border-radius:10px;border:1px solid #c8ded0;background:#f5faf7}
+.ratioFields span{font-size:12px;color:#507364}
+#live .stamp.auto:disabled{opacity:1;cursor:default}
 #compatScreen{position:fixed;top:0;left:0;bottom:0;right:0;z-index:2000}
 @supports not (width:min(100%,420px)){#album{grid-template-columns:1fr}.flex>*+*{margin-left:6px}}
 </style>
 <link rel="stylesheet" href="sport.css">
 <header><div class="flex brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#205e49"/><circle cx="18" cy="16" r="8" fill="#f9cd71"/><path d="M5 18 Q14 16 20 21 T31 19V29H5" fill="#205e49"/><path d="M6 18 Q13 17 20 21 T30 19 M8 24 Q15 23 22 27" stroke="#fffce0" fill="none" stroke-width="2" stroke-linecap="round"/></svg><strong>日序</strong></div>
 <nav><button data-tab="0">每日打卡</button><button data-tab="3">每日规划</button><button data-tab="1">周报</button><button data-tab="2">月报</button></nav>
-<div class="flex"><button id="apiButton" class="run">API 设置</button><button id="config" title="查看评分规则" class="flex"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h6m4 0h8M3 17h11m4 0h3"/><circle cx="11" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>规则</button></div></header>
+<div class="flex"><button id="apiButton" class="run">API 设置</button><button id="config" title="设置" aria-label="设置" class="flex"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h6m4 0h8M3 17h11m4 0h3"/><circle cx="11" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>设置</button></div></header>
 <main><div class="row title"><h1></h1><div class="flex dates"><button id="prev" aria-label="上一期">◀</button><div id="period"></div><button id="next" aria-label="下一期">▶</button><button id="now" class="link">今天</button></div></div><button hidden id="ongoing"></button><section id="view"></section></main>
 <footer><span>✦</span><div id="quote"></div></footer>
-<dialog><div class="row"><h2>评分规则</h2><button type="button" id="close">✕</button></div>
+<dialog><div class="row"><h2>设置</h2><button type="button" id="close">✕</button></div>
 <div id="device"></div>
-<div id="updates" style="display:none;margin:12px 0"><button type="button" class="run" onclick="window.Rixu.checkUpdate()">检查更新</button></div>
-<b>实时打卡 · 不可补签或改时</b>
-<p>每天 06:00 换日，零点不重置。入睡 20:00 至次日 05:59，每晚限一次。23:00 前 10 分，零点 8 分。起床 06:00–12:00（含），07:00 前 10 分，08:00 得 8 分。超出满分时间每小时扣 2 分，最低 0 分。</p>
+<section id="weightPanel">
+<b>综合评分权重</b>
+<p>早睡、早起、按时吃饭各占 1/6。其余 50% 按下方比例分配。调整后会重算本机日、周、月综合分，单项分和雷达图不变。</p>
+<div class="ratioFields"><label>运动<input aria-label="运动权重" id="ratio0" type="number" min="0" max="100" step="1" inputmode="numeric"><span id="share0"></span></label><label>学习<input aria-label="学习权重" id="ratio1" type="number" min="0" max="100" step="1" inputmode="numeric"><span id="share1"></span></label><label>娱乐<input aria-label="娱乐权重" id="ratio2" type="number" min="0" max="100" step="1" inputmode="numeric"><span id="share2"></span></label></div>
+<p>输入 0–100 的整数，例如 2、2、1 对应 20%、20%、10%。</p>
+<button class="run" id="applyWeights">保存权重</button><button id="equalWeights">恢复等权</button>
+</section>
+<div id="updates" style="display:none;margin:12px 0"><button type="button" class="run" onclick="window.Rixu.checkUpdate()">检查是否为最新版</button></div>
+<b>作息评分 · 每天 06:00 换日</b>
+<p>安卓端自动记录。起床取 06:00 至 20:00 前首次连续亮屏至少 3 分钟的开始时间。入睡取 20:00 至次日 06:00 前，最后一段连续亮屏至少 5 分钟的熄屏时间，换日前可能更新。短暂亮屏会忽略，长时间闹钟可能误判。</p>
+<p>23:00 前入睡、07:00 前起床各得 10 分，每晚半小时扣 1 分。电脑端仍为手动打卡。</p>
 <b>按时吃饭 · 三餐取平均</b>
 <p>早餐 07:00–09:00，午餐 11:30–13:30，晚餐 17:30–19:30 为满分。偏离每 12 分钟扣 1 分。三餐全天开放，每餐每天一次。已打最低 1 分，未打 0 分。</p>
 <b>手填或计时</b><p>手填保存后立即计分。点计时会改用实测时长，当天不能再手填该项。可停止、继续，分段累计。06:00 至次日 06:00 前为一个记录日。到点自动截止，重新打开也会按截止时间结算。结算前该项暂以 0 分进入雷达图和报表。</p><b>时长 · 可按日期补报</b>
 <p>运动 60 / 120 分钟得 8 / 10 分，学习 180 / 240 分钟得 8 / 10 分，从 0 分起分段线性增加。娱乐不超过 60 分钟得 10 分，之后每小时扣 2 分。</p>
-<b>漏打或留空一律 0 分</b><p>明确填报娱乐 0 分钟得 10 分。六项等权，周月报从首次新版记录算到今天，整天漏打也计 0 分。旧版自评保留原分数。</p></dialog><dialog id="memo"><div class="row"><h2>打卡图文</h2><button id="cancelMemo">取消</button></div>
+<b>漏打或留空一律 0 分</b><p>明确填报娱乐 0 分钟得 10 分。默认六项等权，周月报从首次新版记录算到今天，整天漏打也计 0 分。旧版自评保留原分数。</p></dialog><dialog id="memo"><div class="row"><h2>打卡图文</h2><button id="cancelMemo">取消</button></div>
 <div class="row"><small id="memdate"></small><select id="item" aria-label="打卡项目"></select></div>
 <select aria-label="选择计时段" id="segment" style="width:100%;margin-top:8px" hidden></select><textarea maxlength="500" id="caption" placeholder="今天吃了什么？今天学了什么？"></textarea>
 <img id="preview" hidden alt="照片预览">
@@ -104,8 +118,8 @@ body.locked{overflow:hidden}
 <small>每条可附一张，支持多次添加。照片压缩后保存在本机。</small>
 <div id="warning" role="alert"></div><button class="primary" id="saveMemo">保存图文</button><button id="removeMemo">删除这条图文</button></dialog>
 <dialog id="viewer"><button id="closeViewer">关闭</button><img id="big" alt="打卡照片"><p id="legend"></p></dialog><dialog id="usage">
-<h2>开启入睡亮屏检测</h2>
-<p>日序需要安卓的「使用情况访问权限」，用于在本机复核入睡后 30 分钟内的亮灭屏事件，不上传使用记录。连续亮屏满 5 分钟，本次入睡无效。</p>
+<h2>开启作息自动检测</h2>
+<p>授权使用情况访问后，日序会在本机读取亮灭屏时间，自动估算起床和入睡。无需手动打卡，不上传屏幕记录。</p>
 <p>在系统设置中找到「日序」，开启允许使用情况访问，然后返回。暂不授权仍可使用其他打卡。</p>
 <button class="primary" id="openUsage">去授权</button>
 <button onclick="$('#usage').close()">稍后再说</button></dialog>
@@ -192,7 +206,7 @@ body.locked{overflow:hidden}
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 let db,day,mode=0,dirty=false,timer,writing=false
-const fmt=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-'),pad=n=>String(n).padStart(2,'0'),date=s=>new Date(s+'T12:00:00'),shift=(s,n)=>{let d=date(s);d.setDate(d.getDate()+n);return fmt(d)},monday=s=>shift(s,-((date(s).getDay()+6)%7)),month=(s,n)=>fmt(new Date(date(s).getFullYear(),date(s).getMonth()+n,1)),avg=a=>a.reduce((x,y)=>x+y,0)/a.length,mean=o=>avg(Object.values(o.scores)),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+const fmt=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-'),pad=n=>String(n).padStart(2,'0'),date=s=>new Date(s+'T12:00:00'),shift=(s,n)=>{let d=date(s);d.setDate(d.getDate()+n);return fmt(d)},monday=s=>shift(s,-((date(s).getDay()+6)%7)),month=(s,n)=>fmt(new Date(date(s).getFullYear(),date(s).getMonth()+n,1)),avg=a=>a.reduce((x,y)=>x+y,0)/a.length,mean=o=>totalScore(o.scores,o.legacy),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 function toast(t){clearTimeout(timer);$('#toast').textContent=t;$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,2600)}
 const mobile=!!window.Rixu
 const names6=['早睡','早起','运动','娱乐','学习','按时吃饭']
@@ -563,6 +577,100 @@ async function saveTask(p){
 }
 
 
+// Screen events: positive = interactive, negative = screen off, zero = reboot.
+function screenMarks(events,now){
+ const marks={}
+ let start=null
+ function session(end,closed){
+  if(start===null||end<=start||end>now)return
+  const dayKey=timerDay(new Date(start)),boundary=cutoff(dayKey)
+  const dateStart=new Date(dayKey+'T06:00:00').getTime()
+  const night=new Date(dayKey+'T20:00:00').getTime()
+  function add(key,ms){
+   let pair=marks[dayKey]||(marks[dayKey]={})
+   const when=new Date(ms)
+   pair[key]={t:when.getHours()*60+when.getMinutes(),ms,state:'valid',auto:true}
+  }
+  if(start>=dateStart&&start<night&&dateStart>=now-72*3600000&&end-start>=180000&&!(marks[dayKey]||{}).wake)add('wake',start)
+  if(closed && end>=night && end<boundary && end-start>=300000)add('sleep',end)
+ }
+ for(const stamp of events){
+  if(stamp>0){if(start===null)start=stamp}
+  else{if(stamp<0)session(-stamp,true);start=null}
+ }
+ session(now,false)
+ return marks
+}
+function mergeScreen(days,marks){
+ let changed=false
+ for(const key of Object.keys(marks)){
+  let row=days[key]||(days[key]=blank())
+  if(row.legacy)continue
+  for(const kind of Object.keys(marks[key])){
+   const old=row.events[kind],next=marks[key][kind]
+   if(old&&(!old.auto||(kind==='wake'?old.ms<=next.ms:old.ms>=next.ms)))continue
+   row.events[kind]=next
+   changed=true
+  }
+ }
+ return changed
+}
+let nextScan=0,scanError=false
+function scanScreen(){
+ if(!mobile||!Rixu.scanScreen||!Rixu.access()||document.hidden||Date.now()<nextScan)return
+ nextScan=Date.now()+25000
+ Rixu.scanScreen()
+}
+window.onScreenHistory=(events,now)=>{
+ if(!mobile||!Rixu.access())return
+ scanError=!events
+ if(!events)return
+ try{
+  const days=JSON.parse(Rixu.read())
+  if(!mergeScreen(days,screenMarks(events,now)))return
+  if(!Rixu.save(JSON.stringify(days)))throw Error()
+  refreshDiary()
+ }catch(e){toast('作息记录保存失败，请稍后重试')}
+}
+
+const weightNames=['运动','学习','娱乐']
+function totalScore(scores,legacy=false){
+ if(legacy||!names6.every(n=>Number.isFinite(scores[n])))return avg(Object.values(scores))
+ const units=weights.reduce((a,b)=>a+b,0)
+ return (scores['早睡']+scores['早起']+scores['按时吃饭'])/6+
+  weightNames.reduce((sum,n,i)=>sum+scores[n]*weights[i],0)/(2*units)
+}
+function validWeights(values){
+ return Array.isArray(values)&&values.length===3&&values.every(v=>Number.isInteger(v)&&v>=0&&v<=100)&&values.some(v=>v>0)
+}
+let weights=[1,1,1]
+try{
+ const saved=JSON.parse(localStorage.getItem('rixu_weights'))
+ if(validWeights(saved))weights=saved
+}catch(e){}
+function showWeights(){
+ const units=weights.reduce((a,b)=>a+b,0)
+ weightNames.forEach((name,i)=>{
+  const el=$('#ratio'+i)
+  el.value=weights[i]
+  $('#share'+i).textContent=(50*weights[i]/units).toFixed(1)+'%'
+ })
+}
+function changeWeights(values){
+ if(!validWeights(values)){toast('请填 0 到 100 的整数，至少一项大于 0');showWeights();return}
+ try{localStorage.setItem('rixu_weights',JSON.stringify(values))}catch(e){toast('无法保存权重');showWeights();return}
+ weights=values
+ showWeights()
+ if(db && mode!==3){
+  const draft=keepDraft()
+  render()
+  restoreDraft(draft)
+ }
+ toast('权重已保存，综合评分已更新')
+}
+$('#applyWeights').onclick=()=>changeWeights(weightNames.map((_,i)=>$('#ratio'+i).valueAsNumber))
+$('#equalWeights').onclick=()=>changeWeights([1,1,1])
+
 function phoneData(p){
  const plans=JSON.parse(Rixu.plans())
  let days=JSON.parse(Rixu.read()),d=current(),today=timerDay(d),saved=null,updated=false
@@ -583,8 +691,8 @@ function phoneData(p){
   if(!saved||saved>today)throw Error()
   let row=days[saved]||(days[saved]=blank())
   if(k){
-   if(row.events[k]||k==='sleep'&&!Rixu.access())throw Error()
-   row.events[k]={t:d.getHours()*60+d.getMinutes(),ms:d.getTime(),state:k==='sleep'?'pending':'recorded'}
+   if(!meals.includes(k)||row.events[k])throw Error()
+   row.events[k]={t:d.getHours()*60+d.getMinutes(),ms:d.getTime(),state:'recorded'}
   }else phoneUpdate(row,p,d)
  }
  if(((p&&!p.task)||updated)&&!Rixu.save(JSON.stringify(days))){
@@ -660,21 +768,26 @@ function liveButtons(){
  function button(k){
   let [, ,label,a,b]=slots[k],dest=target(k,d),recordDay=day
   let s=((db.days[recordDay]||{}).events||{})[k],allowed=dest===recordDay&&!s
+  if(mobile&&!meals.includes(k)){
+   const info=s?clock(s.t)+' · '+liveScore(k,s)+'分':!Rixu.access()?'未授权':day!==db.today?'未检测到':k==='wake'?'亮屏满 3 分钟':'熄屏后更新'
+   return `<button class="stamp auto ${s?'done':''}" disabled><b>${label} · ${s&&!s.auto?'历史':'自动'}</b><small>${info}</small></button>`
+  }
   let hint=s?clock(s.t)+' · '+liveScore(k,s)+'分':a?clock(a)+'–'+clock(b):k==='sleep'?'20:00–05:59':'06:00–12:00'
   return `<button class="stamp ${s?'done':''}" data-stamp="${k}" ${allowed?'':'disabled'} title="${label}"><b>${s?'✓ ':allowed?'＋ ':''}${label}</b><small>${hint}</small></button>`
  }
  let s=((db.days[day]||{}).events||{}).sleep,tip=({invalid:'连续亮屏满 5 分钟，入睡打卡无效。',unknown:'亮屏记录无法核实，暂计 0 分。',valid:'亮屏复核已通过。',pending:'入睡复核中，暂计 0 分。请及时锁屏。',desktop:'电脑端仅按时间计分，未核验手机亮屏。'})[s&&s.state]
+ if(mobile&&(!s||s.auto))tip=!Rixu.access()?'开启屏幕检测后自动记录作息。':scanError?'暂时无法读取亮屏记录。':'按亮灭屏估算作息，入睡时间在次日 06:00 确定。'
  return `<div class="row"><h2>实时打卡</h2><small id="time">${day===db.today?clock(d.getHours()*60+d.getMinutes()):day}</small></div>
  <div class="pairs">${button('sleep')}${button('wake')}</div>
  <div class="pairs three">${meals.map(button).join('')}</div>
  <div class="help">${tip||(day===db.today?'三餐全天可打，按钮下方为满分时段。':'历史实时打卡不可修改。')}
- ${mobile&&!Rixu.access()?'<button class="link" onclick="rules()">开启入睡验证</button>':''}</div>`
+ ${mobile&&!Rixu.access()?'<button class="link" onclick="rules()">前往设置</button>':''}</div>`
 }
 function daily(start){
  let old=db.days[day],row=old||blank(),scores=row.legacy?row.scores:calc(row),names=Object.keys(scores),vals=Object.values(scores)
  $('#view').innerHTML=`<div class="strip">${Array.from({length:7},(_,i)=>{let d=shift(start,i);return `<button class="day ${day===d?'current':''}" ${d>db.today?'disabled':''} onclick="go('${d}')"><small>周${'一二三四五六日'[i]}</small><b>${+d.slice(-2)}</b>${db.days[d]?'<i></i>':''}</button>`}).join('')}</div>
  <div class="grid">
- ${panel('综合评分',row.legacy?'旧版记录':old?'已记录':'待记录',avg(vals).toFixed(1),radar(names,vals),!!old)}
+ ${panel('综合评分',row.legacy?'旧版记录':old?'已记录':'待记录',totalScore(scores,row.legacy).toFixed(1),radar(names,vals),!!old)}
  <div class="card entry">${row.legacy?'<h2>旧版自评 · 只读</h2><p class="summary">'+esc(row.note)+'</p>':`<div id="live">${liveButtons()}</div>
  <div class="row head"><h2>时长汇报</h2><small>手填分钟或计时</small></div>
  ${durations.map(args=>timeRow(row,...args,scores)).join('')}
@@ -701,11 +814,11 @@ function daily(start){
   let p=draft();if(!p)return
   let next=calc({...row,...p}),v=Object.values(next)
   all('output').forEach((o,i)=>o.value=((row.timers||{})[durations[i][0]]||{}).end>+current()?'待定':next[durations[i][2]])
-  $('.score').textContent=avg(v).toFixed(1);plot(v)
+  $('.score').textContent=totalScore(next).toFixed(1);plot(v)
  }
  async function submit(k){
   if(writing)return
-  if(k==='sleep'&&mobile&&!Rixu.access())return $('#usage').showModal()
+  if(mobile&&k&&!meals.includes(k))return
   let p=k?null:draft()
   if(!k&&!p)return
   if(!k&&(row.memories||[]).some(m=>m.key in row.minutes&&!(m.key in p.minutes)))return toast('该项目已有图文，请保留时长或先删除图文')
@@ -747,7 +860,8 @@ function report(start,end){
 }
 function rules(){
  if(mobile && window.Rixu.checkUpdate) document.getElementById('updates').style.display='block';
- $('#device').innerHTML=mobile?`<b>安卓亮屏复核 · ${Rixu.access()?'已授权':'未授权'}</b><p>入睡打卡需要“使用情况访问权限”。日序只在本机检查亮灭屏事件，不上传使用记录。打卡后 30 分钟内连续亮屏满 5 分钟，该晚为 0 分。锁屏后系统继续记录，请在 48 小时内重新打开日序完成复核。复核前或无法核实时暂计 0 分。</p><button class="link" onclick="Rixu.permission()">打开系统设置，选择「日序」</button>`:'<b>电脑端</b><p>按电脑当前时间记录入睡，无法复核手机亮屏。安卓安装包可独立复核，数据不互通。</p>'
+ $('#device').innerHTML=mobile?`<b>屏幕检测 · ${Rixu.access()?'已授权':'未授权'}</b><p>仅在本机读取亮灭屏记录。打开日序时回查最近 72 小时，实际可用记录取决于系统。未授权时不自动打卡。</p><button class="run" onclick="Rixu.permission()">${Rixu.access()?'管理使用情况访问权限':'开启屏幕检测'}</button>`:'<b>电脑端</b><p>屏幕检测和应用更新仅在安卓端可用。</p>'
+ if(!$('dialog').open)showWeights()
  if(!$('dialog').open)$('dialog').showModal()
 }
 $('#config').onclick=rules
@@ -975,8 +1089,9 @@ async function estimate(d,k,source){
 
 $('#openUsage').onclick=()=>Rixu.permission()
 async function refreshDiary(){
+ scanScreen()
  if(mobile&&$('#usage').open&&Rixu.access()){
-  $('#usage').close();toast('已开启入睡亮屏检测')
+  $('#usage').close();toast('已开启作息自动检测')
  }
  if($('#training').open||mealDialog.open||setupDialog.open||!db||writing||refreshing||memo.open||viewer.open)return
  if($('dialog').open&&mobile)rules()
@@ -1194,7 +1309,7 @@ $('#notionSyncAll').onclick=()=>{
 ;(async()=>{try{notionSaved=(await keyRequest('status','notion','')).saved;notionProcess()}catch(err){}})()
 setInterval(()=>{if(!document.hidden)refreshDiary()},30000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDiary()})
-api().then(r=>{db=r;day=db.today;render();notionProcess()
+api().then(r=>{db=r;day=db.today;render();scanScreen();notionProcess()
  if(mobile&&Rixu.firstReview&&Rixu.firstReview())$('#usage').showModal()
 }).catch(()=>toast('读取失败，请重新打开日序'))
 </script></html>
