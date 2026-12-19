@@ -16,10 +16,12 @@ import org.json.*;
 
 public class Main extends Activity {
     private WebView view;
+    private Updater updater;
     private SharedPreferences prefs;
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = getSharedPreferences("journal", MODE_PRIVATE);
+        updater = new Updater(this);
         view = new WebView(this);
         FrameLayout frame = new FrameLayout(this);
         frame.setFitsSystemWindows(true);
@@ -61,14 +63,17 @@ public class Main extends Activity {
     @Override protected void onResume() {
         super.onResume();
         view.onResume();
+        updater.resume();
+        view.postDelayed(() -> updater.check(false), 3000);
         view.evaluateJavascript("window.refreshDiary && window.refreshDiary()",null);
     }
     @Override protected void onPause() {
         view.onPause();
         super.onPause();
     }
-    @Override public void onDestroy() {view.destroy();super.onDestroy();}
+    @Override public void onDestroy() {updater.close();view.destroy();super.onDestroy();}
     public final class Bridge {
+        @JavascriptInterface public void checkUpdate(){ runOnUiThread(() -> updater.check(true)); }
         @JavascriptInterface public boolean firstReview(){
             if(prefs.getBoolean("reviewPrompted",false))return false;
             prefs.edit().putBoolean("reviewPrompted",true).apply();

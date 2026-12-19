@@ -89,6 +89,7 @@ body.locked{overflow:hidden}
 <footer><span>✦</span><div id="quote"></div></footer>
 <dialog><div class="row"><h2>评分规则</h2><button type="button" id="close">✕</button></div>
 <div id="device"></div>
+<div id="updates" style="display:none;margin:12px 0"><button type="button" class="run" onclick="window.Rixu.checkUpdate()">检查更新</button></div>
 <b>实时打卡 · 不可补签或改时</b>
 <p>每天 06:00 换日，零点不重置。入睡 20:00 至次日 05:59，每晚限一次。23:00 前 10 分，零点 8 分。起床 06:00–12:00（含），07:00 前 10 分，08:00 得 8 分。超出满分时间每小时扣 2 分，最低 0 分。</p>
 <b>按时吃饭 · 三餐取平均</b>
@@ -745,6 +746,7 @@ function report(start,end){
  if($('#shape'))plot(scores.map(x=>x.toFixed(1)))
 }
 function rules(){
+ if(mobile && window.Rixu.checkUpdate) document.getElementById('updates').style.display='block';
  $('#device').innerHTML=mobile?`<b>安卓亮屏复核 · ${Rixu.access()?'已授权':'未授权'}</b><p>入睡打卡需要“使用情况访问权限”。日序只在本机检查亮灭屏事件，不上传使用记录。打卡后 30 分钟内连续亮屏满 5 分钟，该晚为 0 分。锁屏后系统继续记录，请在 48 小时内重新打开日序完成复核。复核前或无法核实时暂计 0 分。</p><button class="link" onclick="Rixu.permission()">打开系统设置，选择「日序」</button>`:'<b>电脑端</b><p>按电脑当前时间记录入睡，无法复核手机亮屏。安卓安装包可独立复核，数据不互通。</p>'
  if(!$('dialog').open)$('dialog').showModal()
 }
@@ -1006,7 +1008,7 @@ const notionCfg=()=>({...NOTION_DEFAULTS,...store.get('notion_cfg',{})})
 function exportPayload(){
  let days={}
  for(let[d,row]of Object.entries(db.days)){let{scores,legacy,...rest}=row;days[d]=rest}
- return {app:'rixu',version:'3.2',exportedAt:new Date().toISOString(),days,plans:db.plans}
+ return {app:'rixu',version:'3.3',exportedAt:new Date().toISOString(),days,plans:db.plans}
 }
 function doExport(){
  let name='rixu-'+fmt(current())+'.json',text=JSON.stringify(exportPayload(),null,1)

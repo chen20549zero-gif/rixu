@@ -1,8 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.rixu.journal" android:versionCode="16" android:versionName="3.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.rixu.journal" android:versionCode="17" android:versionName="3.3">
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
  <application android:label="日序" android:icon="@drawable/sun" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
+  <provider android:name=".UpdateProvider" android:authorities="cn.rixu.journal.updates" android:exported="false" android:grantUriPermissions="true"/>
   <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
