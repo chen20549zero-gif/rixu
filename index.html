@@ -88,13 +88,115 @@ body.locked{overflow:hidden}
 @supports not (width:min(100%,420px)){#album{grid-template-columns:1fr}.flex>*+*{margin-left:6px}}
 </style>
 <link rel="stylesheet" href="sport.css">
-<header><div class="flex brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#205e49"/><circle cx="18" cy="16" r="8" fill="#f9cd71"/><path d="M5 18 Q14 16 20 21 T31 19V29H5" fill="#205e49"/><path d="M6 18 Q13 17 20 21 T30 19 M8 24 Q15 23 22 27" stroke="#fffce0" fill="none" stroke-width="2" stroke-linecap="round"/></svg><strong>日序</strong></div>
-<nav><button data-tab="0">每日打卡</button><button data-tab="3">每日规划</button><button data-tab="1">周报</button><button data-tab="2">月报</button></nav>
-<div class="flex"><button id="apiButton" class="run">API 设置</button><button id="config" title="设置" aria-label="设置" class="flex"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h6m4 0h8M3 17h11m4 0h3"/><circle cx="11" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>设置</button></div></header>
-<main><div class="row title"><h1></h1><div class="flex dates"><button id="prev" aria-label="上一期">◀</button><div id="period"></div><button id="next" aria-label="下一期">▶</button><button id="now" class="link">今天</button></div></div><button hidden id="ongoing"></button><section id="view"></section></main>
+<style>
+body{--green:#105d46;--muted:#727868;--paper:#fffdf6;--ink:#163e32;background:radial-gradient(ellipse at top right,#f1e6d3,transparent 680px),#f6f1e6;color:#203a31;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+header,main,footer{width:93%;max-width:1060px;margin:auto}
+header{height:84px;background:none;padding:0;border:0;flex-wrap:nowrap}
+.brand{gap:10px;color:#124d39}.brand strong{font-size:24px;letter-spacing:3px;line-height:1}.brand em{display:block;font:600 11px/1.2 sans-serif;letter-spacing:7px;margin-top:4px}
+header #config{border:2px solid #fff;padding:0;box-shadow:0 2px 7px #64421924;border-radius:50%;overflow:hidden}
+header nav{border:1px solid #fff9;background:#fffcf394;border-radius:18px}
+header nav button{display:flex;align-items:center;gap:8px;border-radius:14px}
+header nav .active{color:var(--green);background:#dfeddc;box-shadow:none}
+header nav svg{width:20px;height:20px}
+main{margin:8px auto 0}.title{margin-bottom:14px}.title h1{font-size:23px;color:var(--ink)}
+#subtitle{font-size:12px;color:#76765e;margin-top:3px}
+.dates button{color:var(--green);font-size:17px}.dates #now{font-size:13px;background:#fffcf3}
+body.home #period{font-size:0;padding:0;width:25px;height:28px;background:center/20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%23216049' stroke-width='1.7'%3E%3Crect x='3' y='5' width='16' height='15' rx='3'/%3E%3Cpath d='M3 10H19M7 2V7M15 2V7'/%3E%3C/svg%3E")}
+.card,.strip,dialog,.duration{background:var(--paper);border:1px solid #fff9;box-shadow:0 4px 14px #6e48200b,0 1px 3px #6e482008;border-radius:20px}
+.strip{margin:14px 0;padding:6px 8px}.strip .day{display:flex;flex-direction:column;gap:0;padding:7px 0 12px;justify-self:center;width:100%;max-width:74px;border-radius:18px;line-height:1.35}
+.day.current{background:var(--green)}.day i{background:#46a77a}.day.current i{background:#f7df94}.day b{font-size:17px}
+.homeGrid{display:grid;grid-template-columns:1fr 1.1fr;gap:18px;align-items:start}
+.leafScore{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:20px 14px 14px;gap:12px 6px}
+.meter{position:relative;text-align:center;font-weight:600;color:var(--green)}
+.meter svg{display:block;width:100%}.meter>div{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;padding-top:12%}
+.meter .score{font-size:40px;letter-spacing:-1px;line-height:1.22}
+.meter small{font-size:12px;font-weight:400;color:#5d6a58}
+.meter .tag{font-size:10px;font-weight:400;border:0;padding:1px 5px;color:#5a745b;background:none;margin-top:3px}.meter .tag:before{display:none}
+#growth{transition:stroke-dashoffset .45s ease}
+.leafRadar{min-width:0}.leafRadar .row{padding:0 5px;font-size:14px}.leafRadar .link{padding:3px;font-size:12px}
+.leafRadar .radar{margin:0;width:100%;max-height:none}.leafRadar text{font-size:24px;font-weight:500}.leafRadar tspan{display:none}
+.leafRadar #shape{fill:#318e58;fill-opacity:.32;stroke:#258254;stroke-width:3.4}.leafRadar .dot{r:8px}
+.legend{grid-column:1/-1;display:flex;justify-content:space-around;border-top:1px solid #e9e7da;padding-top:10px}
+.legend span{display:grid;grid-template-columns:auto auto;align-items:center;gap:1px 4px;font-size:12px}.legend strong{grid-column:1/-1;text-align:center;color:var(--green);font-size:13px}
+.legend i{width:11px;height:11px;border-radius:50%;border:1px solid #ced3c9}
+.legend .full i{background:#229365;border-color:transparent;color:white;font:10px/10px sans-serif;text-align:center}.legend .full i:before{content:"✓"}.legend .partial i{background:linear-gradient(90deg,#eea240 50%,transparent 50%);border-color:#eea240}
+.homeGrid .entry{padding:0;min-width:0}
+.focusCard{position:relative;display:flex;align-items:center;gap:13px;padding:16px 18px;background:radial-gradient(ellipse 36% 160% at 96% 110%,transparent 55%,#8eb8851a 56%,#8eb8851a 73%,transparent 74%),linear-gradient(120deg,#216e50,#0b493b);border-radius:19px;color:#fffdf2;box-shadow:0 6px 15px #395f3820}
+.focusCard i,.stampGrid i{display:grid;place-items:center;border-radius:50%;background:#fff9ea;color:#14583f;width:48px;height:48px}
+.focusCard b{display:block;font-size:19px;line-height:1.45}.focusCard small{display:block;font-size:12px;color:#d8e5ca}.focusCard button{margin-left:auto;border-radius:30px;display:flex;align-items:center;gap:4px;font-weight:600;background:#fffbee;color:#16563e}
+.stampCard{margin-top:12px;padding:14px}.stampGrid{display:grid;grid-template-columns:repeat(5,1fr);margin-top:8px}
+.stampGrid .stamp{border:1px solid transparent;padding:7px 0;color:#294638;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.stampGrid i{width:33px;height:33px;background:#e8f0e2;color:#45805c;margin-bottom:3px}
+.stampGrid .done i{background:#dbeedc;color:#15724c}.stampGrid .soon{border:1px dashed #ebcfa4;background:#fff5e0;color:#ae5d0b}.stampGrid .soon i{background:#ffe7be;color:#d97a15}
+.stampGrid .stamp small{color:#7b806e;font-size:11px;margin:0}.stampGrid .stamp span{font-size:12px}
+.homeGrid h2{font-size:16px}
+#timeCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:12px}
+#timeCards .duration{border-radius:16px;padding:12px;display:flex;align-items:stretch;flex-direction:column;gap:7px;min-width:0}
+.duration .unit,.duration .watch{height:35px;line-height:35px;background:#f7f5eb;border:0;border-radius:8px}
+.duration .unit input{font-size:19px;color:#174f3b}
+#timeCards .trainingLink{display:flex;align-items:center;font-weight:600;gap:4px;color:#15573e;min-height:24px}
+#sportOpen{padding:0 4px;font-size:12px;color:#246a4b;background:#dfecdb}
+.trainingLink label{font-size:14px}.duration .run{padding:8px 0;background:none;border:1px solid #50806a;color:#1c674e;font-size:13px}
+.duration:first-child .run{background:var(--green);color:white}.duration .run.stop{background:#ffeee0;color:#b1441d;border-color:#f3d0b6}
+.duration .row small,.duration .row output{color:#687464;font-size:11px;margin:0}.duration .row output{color:#165b43}
+.miniTrack{height:5px;background:#ede9db;overflow:hidden;border-radius:10px}.miniTrack i{display:block;background:#338264;height:100%;transition:width .3s}
+.journalCard{margin-top:12px;padding:14px}.journalCard textarea{background:#f8f6ee}
+#personal{padding:20px}#personal>.row:first-child{color:#164f3c;margin-bottom:15px}
+#personal #device,#weightPanel{padding:14px;background:#f3f5e9;border:none;border-radius:14px}
+#personal #apiButton,#personal #updates button{width:100%;text-align:left;padding:12px 14px}
+#personal #apiButton{margin-bottom:12px}#personal .run{border-radius:12px}
+footer{padding:24px 0 36px}button:active{transform:scale(.96)}
+@media(min-width:801px){
+ .homeGrid{grid-template-columns:1fr 1fr;align-items:stretch;gap:14px 18px}
+ .homeGrid .entry:not(.archive){display:contents}
+ .homeGrid #live{grid-area:1/2;display:flex;flex-direction:column}
+ .homeGrid .stampCard{flex:1;display:flex;flex-direction:column;justify-content:center}
+ .stampGrid{margin-top:14px}.stampGrid .stamp{gap:5px}
+ .homeGrid .journalCard{grid-area:2/1;margin:0;padding:16px 20px}
+ .homeGrid #timeCards{grid-area:2/2;margin:0}
+ #timeCards .duration{justify-content:space-between;padding:15px 12px}
+ .leafRadar text{font-size:22px}
+}
+.focusCard{overflow:hidden}
+.focusCard:before,.focusCard:after{content:"";position:absolute;width:115px;height:145px;right:12%;border-radius:100% 0;transform:rotate(25deg);background:#bfd59810;pointer-events:none}
+.focusCard:after{right:27%;bottom:-95%;transform:rotate(-20deg)}
+.focusCard>*{position:relative;z-index:1}
+.leafScore .meter .score{font-variant-numeric:tabular-nums}
+.duration .row output:after{content:" 分";font-size:10px}
+.duration .row output.pending:after{content:""}
+.duration .row output{white-space:nowrap}
+.legend .full i:before{content:"";display:block;width:5px;height:3px;border:solid #fff;border-width:0 0 1.5px 1.5px;transform:rotate(-45deg);margin:2px auto}
+@media(max-width:390px){.duration .row output:after{content:""}}
+@media(max-width:800px){
+ body{padding-bottom:calc(65px + env(safe-area-inset-bottom))}
+ header{height:66px;padding:0;flex-wrap:nowrap}
+ header nav{position:fixed;z-index:4;left:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);width:100%;background:#fffdf7f5;border:0;border-top:1px solid #e8e3d7;box-shadow:0 -4px 15px #58400f07;border-radius:0;backdrop-filter:blur(15px);padding:5px 4% calc(5px + env(safe-area-inset-bottom))}
+ header nav button{justify-self:center;flex-direction:column;gap:2px;min-width:60px;font-size:12px;padding:5px 10px;color:#687269}
+ header nav button.active{background:#e4eedc}
+ #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+ .homeGrid{display:block}.homeGrid .entry{margin-top:11px}.title h1{font-size:18px}main{margin-top:2px}
+ .leafScore{padding:11px 10px 9px;gap:6px}.meter .score{font-size:clamp(26px,8.4vw,40px)}
+ .meter small{font-size:11px}.legend span{font-size:11px;gap:1px 3px}.legend{padding-top:7px}
+ .focusCard{padding:12px;gap:10px}.focusCard button{font-size:13px;padding:8px 11px}.focusCard i{width:42px;height:42px}.focusCard b{font-size:17px}
+ .stampCard{padding:12px 9px 8px}.stampGrid{margin-top:4px}
+ #timeCards{gap:7px}#timeCards .duration{padding:10px 8px;gap:6px}
+ .strip{padding:5px;margin:10px 0}.strip .day{padding:5px 0 10px;border-radius:15px}
+ .brand strong{font-size:21px}.brand em{font-size:10px}
+ .leafRadar .row{font-size:13px}
+ .card,.strip{border-radius:17px}
+}
+@media(max-width:370px){#timeCards .duration{padding:9px 5px}.trainingLink svg{width:15px}.duration .row small,.duration .row output{font-size:10px}.stampGrid .stamp span{font-size:11px}.legend span{font-size:10px}.dates button{padding:5px}.focusCard small{font-size:11px}.meter .tag{margin:0}.leafRadar .row{padding:0}.meter small{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+</style>
+<header><div class="flex brand"><svg width="38" height="38" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#104e3c"/><path d="M10 26C5 14 17 6 30 9C32 26 21 33 14 30M9 32Q14 20 29 10" fill="none" stroke="#fff9e6" stroke-width="2.6" stroke-linecap="round"/></svg><strong>日序<em>rixu</em></strong></div>
+<nav><button data-tab="0"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>今日</button><button data-tab="3"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5"/></svg>规划</button><button data-tab="1"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>周报</button><button data-tab="2"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1"/></svg>月报</button></nav>
+<button id="config" title="个人设置" aria-label="个人设置" class="flex">
+<svg width="40" height="40" viewBox="0 0 44 44"><defs><linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#9abaa8"/><stop offset=".6" stop-color="#ffdfa2"/></linearGradient></defs><path fill="url(#dawn)" d="M0 0H44V44H0Z"/><circle cx="27" cy="14" r="6" fill="#fff5cf"/><path fill="#8caa84" d="M0 15L9 12 26 24 44 16V44H0"/><path fill="#447663" d="M0 29L17 25 39 15 44 22V44H0"/><path fill="#174c40" d="M0 20Q25 39 44 25V44H0"/><path fill="#f7dc99" d="M21 29Q39 31 15 36Q8 38 31 44H14Q-1 38 13 35Q34 31 21 29"/></svg></button></header>
+<main><div class="row title"><div><h1></h1><div id="subtitle"></div></div><div class="flex dates"><button id="prev" aria-label="上一期">‹</button><div id="period"></div><button id="next" aria-label="下一期">›</button><button id="now" class="link">今天</button></div></div><button hidden id="ongoing"></button><section id="view"></section></main>
 <footer><span>✦</span><div id="quote"></div></footer>
-<dialog><div class="row"><h2>设置</h2><button type="button" id="close">✕</button></div>
-<div id="device"></div>
+<dialog id="personal"><div class="row"><h2>个人设置</h2><button type="button" id="close">✕</button></div>
+<button class="run" id="apiButton">API 设置</button><div id="device"></div>
 <section id="weightPanel">
 <b>综合评分权重</b>
 <p>早睡、早起、按时吃饭各占 1/6。其余 50% 按下方比例分配。调整后会重算本机日、周、月综合分，单项分和雷达图不变。</p>
@@ -299,10 +401,13 @@ function refreshAfterSport(originalToday){
 }
 function timeRow(row,key,i,title,hint,scores){
  let t=(row.timers||{})[key],allowed=day===timerDay(),on=running(t),pending=t&&+current()<t.end
- return `<div class="duration" style="--c:${colors[i]}">${icon(title)}<div><span class="trainingLink"><label for="${key}">${title}</label>${key==='sport'?'<button id="sportOpen" type="button" aria-label="打开运动记录">详情 ›</button>':''}</span><small>${t?(pending?'次日 06:00 结算':'已结算')+' · '+t.spans.length+' 段':hint}</small></div>
- ${t?`<b class="watch" data-watch="${key}">${hms(elapsed(t))}</b>`:`<div class="unit"><input type="number" inputmode="numeric" min="0" max="1440" placeholder="—" id="${key}" value="${row.minutes[key]==null?'':row.minutes[key]}"> 分</div>`}
- ${allowed?`<button class="run ${on?'stop':''}" data-start="${key}">${on?'停止':t?'继续':'计时'}</button>`:'<span></span>'}
- <output>${pending?'待定':scores[title]}</output></div>`
+ const goal=key==='read'?180:key==='play'?120:60
+ return `<div class="duration">
+ <div class="trainingLink">${glyph(key,19)}<label for="${key}">${title}</label>${key==='sport'?'<button id="sportOpen" type="button" aria-label="打开运动记录">详情</button>':''}</div>
+ ${t?`<b class="watch" data-watch="${key}">${hms(elapsed(t))}</b>`:`<div class="unit"><input type="number" aria-label="${title}分钟" inputmode="numeric" min="0" max="1440" placeholder="—" id="${key}" value="${row.minutes[key]==null?'':row.minutes[key]}">分</div>`}
+ <div class="miniTrack"><i id="bar-${key}"></i></div>
+ <div class="row"><small>${key==='play'?'≤':'目标'}${goal}分钟</small><output class="${pending?'pending':''}">${pending?'待定':scores[title]}</output></div>
+ ${allowed?`<button class="run ${on?'stop':''}" data-start="${key}">${on?'Ⅱ 停止计时':t?'▷ 继续计时':'▷ 开始计时'}</button>`:''}</div>`
 }
 function ticker(){
  if(!db)return
@@ -312,7 +417,7 @@ function ticker(){
   live.dataset.minute=minute
   live.innerHTML=liveButtons()
  }
- all('[data-watch]').forEach(b=>{let t=((db.days[day]||{}).timers||{})[b.dataset.watch];if(t)b.textContent=hms(elapsed(t,+now))})
+ all('[data-watch]').forEach(b=>{let t=((db.days[day]||{}).timers||{})[b.dataset.watch];if(t){b.textContent=hms(elapsed(t,+now));let k=b.dataset.watch;$('#bar-'+k).style.width=Math.min(100,elapsed(t,+now)/60000*100/(k==='read'?180:k==='play'?120:60))+'%'}})
  let working=Object.keys(timers).filter(k=>running(timers[k],+now))
  let notice=$('#ongoing')
  if(notice){
@@ -398,7 +503,7 @@ function gallery(days,daily=false){
  let list=entries(days),host=$('#memories')
  observer.disconnect()
  if(!daily&&!list.length){host.innerHTML='<h2>图文回顾</h2><p class="help">本期暂无图文。打卡后，在每日页选择「记一笔」添加文字或照片。</p>';return}
- host.innerHTML=`<div class="row"><h2>${daily?'打卡图文':'图文回顾'}</h2>${daily?'<button class="run" id="write">＋ 记一笔</button>':'<small>'+list.length+' 条记录</small>'}</div>
+ host.innerHTML=`<div class="row"><h2>${daily?'图文记录':'图文回顾'}</h2>${daily?'<button class="run" id="write">＋ 记一笔</button>':'<small>'+list.length+' 条记录</small>'}</div>
  ${daily?'<p class="help">先打卡、保存时长或开启计时，再为对应项目添加文字和照片。</p>':`<div class="filters"><select id="kind" aria-label="筛选项目"><option value="">全部项目</option>${Object.entries(titles).map(([k,n])=>'<option value="'+k+'">'+n+'</option>').join('')}</select><select id="when" aria-label="筛选日期"><option value="">全部日期</option>${[...new Set(list.map(m=>m.d))].map(d=>'<option>'+d+'</option>').join('')}</select><input id="search" type="search" aria-label="搜索图文" placeholder="搜菜名、书名或感想"></div>`}
  <div id="album"></div>`
  function draw(){
@@ -723,7 +828,7 @@ async function api(p){
 }
 function safe(){return !writing&&(!dirty||confirm(mode===3?'待办还没有保存，确定放弃输入吗？':'还有未保存的时长或随笔，确定放弃修改吗？'))}
 window.onbeforeunload=e=>{if(dirty||rolloverDraft||(typeof sportPanel!=='undefined'&&sportPanel.dirty)){e.preventDefault();e.returnValue=true}}
-function go(d,m=mode){if(!safe())return;mode=m;day=d>db.today?db.today:d;render()}
+function go(d,m=mode){if(!safe())return;const switched=mode!==m;mode=m;day=d>db.today?db.today:d;render();if(switched)window.scrollTo(0,0)}
 all('nav button').forEach((b,i)=>b.onclick=()=>go(day,+b.dataset.tab))
 $('#now').onclick=()=>go(db.today)
 const colors=['#8476c6','#df9941','#549b78','#508ec2','#d77e68','#8b9e4a','#bf719d','#409d9c']
@@ -732,7 +837,7 @@ function icon(n){return '<span class="icon"><svg width="21" height="21" viewBox=
 const art=`<svg class="art" viewBox="0 0 500 118" preserveAspectRatio="none"><circle cx="416" cy="60" r="30" fill="#f5ce79"/><path fill="#e5e7c9" d="M0 30Q80 13 193 84T500 40V118H0"/><path fill="#c9dcc3" d="M0 51C160 130 240 97 367 65S455 65 500 60V118H0"/><path fill="#92b6a0" d="M0 58C150 33 222 165 500 73V118H0"/><path fill="#548b77" d="M0 89Q87 77 160 104T372 96T500 94V118H0"/></svg>`
 function radar(names,values){
  const point=(i,r)=>{let a=2*Math.PI*i/names.length;return [210+Math.sin(a)*r,162-Math.cos(a)*r]},poly=r=>names.map((_,i)=>point(i,r)).join(' ')
- return `<svg class="radar" viewBox="0 0 420 330" aria-label="维度雷达图"><g stroke="#d5dbca" fill="none">${[1,2,3,4,5].map(k=>`<polygon points="${poly(k*24)}"/>`).join('')}${names.map((_,i)=>`<path d="M210 162L${point(i,120)}"/>`).join('')}</g><polygon id="shape" stroke="#25775e" stroke-width="2.6" fill="#469c76" fill-opacity=".26" stroke-linejoin="round"/>${names.map((n,i)=>{let [x,y]=point(i,148);return `<circle class="dot" r="5" stroke="white" stroke-width="2" fill="#24725a"/><text x="${x}" y="${y+5}" font-size="15" fill="#344e42" text-anchor="middle">${esc(n)} <tspan font-weight="bold" fill="#236450">${values[i]}</tspan></text>`}).join('')}</svg>`
+ return `<svg class="radar" viewBox="0 0 420 330" aria-label="维度雷达图"><g stroke="#d5dbca" fill="none">${[1,2,3,4,5].map(k=>`<polygon points="${poly(k*24)}"/>`).join('')}${names.map((_,i)=>`<path d="M210 162L${point(i,120)}"/>`).join('')}</g><polygon id="shape" stroke="#25775e" stroke-width="2.6" fill="#469c76" fill-opacity=".26" stroke-linejoin="round"/>${names.map((n,i)=>{let [x,y]=point(i,148);if(!mode&&n==="按时吃饭")n="三餐";return `<circle class="dot" r="5" stroke="white" stroke-width="2" fill="#24725a"/><text x="${x}" y="${y+5}" font-size="15" fill="#344e42" text-anchor="middle">${esc(n)} <tspan font-weight="bold" fill="#236450">${values[i]}</tspan></text>`}).join('')}</svg>`
 }
 function plot(vals){
  let pts=vals.map((v,i)=>{let a=2*Math.PI*i/vals.length;return [210+Math.sin(a)*v*12,162-Math.cos(a)*v*12]})
@@ -753,7 +858,11 @@ function render(){
  }
  $('#prev').onclick=()=>go(step(-1));$('#prev').disabled=step(-1)<'1900-01-01'
  $('#next').onclick=()=>go(step(1));$('#next').disabled=(mode?end:day)>=db.today
- $('h1').textContent=mode?['','自律周报','自律月报','每日规划'][mode]:day===db.today?'今日打卡':'每日打卡'
+ document.body.classList.toggle('home',mode===0)
+ const here=date(day),weekDay='日一二三四五六'[here.getDay()]
+ $('h1').textContent=mode?['','自律周报','自律月报','每日规划'][mode]:`${here.getMonth()+1}月${here.getDate()}日 星期${weekDay}`
+ const tasks=db.plans[day]||[]
+ $('#subtitle').textContent=mode?'':day.slice(0,4)+' 年 · '+(tasks.length?'计划完成 '+tasks.filter(t=>t.done).length+' / '+tasks.length:'今天也要认真生活')
  all('nav button').forEach((b,i)=>b.classList.toggle('active',mode===+b.dataset.tab))
  $('#now').textContent=['今天','本周','本月','今天'][mode]
  $('#period').innerHTML=(mode===1?start.replace(/-/g,'.')+' – '+end.slice(start.slice(0,4)===end.slice(0,4)?5:0).replace(/-/g,'.'):day.slice(0,4)+'年'+Number(day.slice(5,7))+'月'+(mode?'':Number(day.slice(-2))+'日'))+`<input id="picker" type="date" aria-label="选择日期" value="${day}" min="1900-01-01" max="${db.today}">`
@@ -763,38 +872,86 @@ function render(){
  ticker()
  $('#view').classList.remove('pop');void $('#view').offsetWidth;$('#view').classList.add('pop')
 }
-function liveButtons(){
- let d=current()
- function button(k){
-  let [, ,label,a,b]=slots[k],dest=target(k,d),recordDay=day
-  let s=((db.days[recordDay]||{}).events||{})[k],allowed=dest===recordDay&&!s
-  if(mobile&&!meals.includes(k)){
-   const info=s?clock(s.t)+' · '+liveScore(k,s)+'分':!Rixu.access()?'未授权':day!==db.today?'未检测到':k==='wake'?'亮屏满 3 分钟':'熄屏后更新'
-   return `<button class="stamp auto ${s?'done':''}" disabled><b>${label} · ${s&&!s.auto?'历史':'自动'}</b><small>${info}</small></button>`
-  }
-  let hint=s?clock(s.t)+' · '+liveScore(k,s)+'分':a?clock(a)+'–'+clock(b):k==='sleep'?'20:00–05:59':'06:00–12:00'
-  return `<button class="stamp ${s?'done':''}" data-stamp="${k}" ${allowed?'':'disabled'} title="${label}"><b>${s?'✓ ':allowed?'＋ ':''}${label}</b><small>${hint}</small></button>`
+function glyph(key,size=22){
+ const marks={
+ sleep:paths[0],wake:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
+ breakfast:'M4 10h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 11h2a3 3 0 0 1-2 6M7 3q2 2 0 4m5-4q2 2 0 4',
+ lunch:'M3 12h18a9 8 0 0 1-18 0ZM9 21h6M9 9l10-7m-6 7 9-4M7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+ dinner:'M2 18h20M4 15a8 8 0 0 1 16 0ZM12 7V4m-1 0h2',
+ sport:'M17 4a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 1 1 17 4ZM4 10l4-3 5 1 3 4h4M13 8l-4 6 6 2-1 6M9 14l-3 5H2',
+ read:paths[4],play:'M8 7h8q4 0 5 7l1 4q-1 4-6-2H8q-5 6-6 2l1-4q1-7 5-7ZM6 12h4m-2-2v4m7-3h.2m2.5 2h.2',
+ plan:'M5 5h14q2 0 2 2v13H3V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18m-13 5 2 2 5-4',
+ pen:'M4 20l1-5L17 3l4 4L9 19ZM14 6l4 4',check:'M5 12l5 5 9-10',arrow:'M4 12h16m-6-6 6 6-6 6'
  }
- let s=((db.days[day]||{}).events||{}).sleep,tip=({invalid:'连续亮屏满 5 分钟，入睡打卡无效。',unknown:'亮屏记录无法核实，暂计 0 分。',valid:'亮屏复核已通过。',pending:'入睡复核中，暂计 0 分。请及时锁屏。',desktop:'电脑端仅按时间计分，未核验手机亮屏。'})[s&&s.state]
- if(mobile&&(!s||s.auto))tip=!Rixu.access()?'开启屏幕检测后自动记录作息。':scanError?'暂时无法读取亮屏记录。':'按亮灭屏估算作息，入睡时间在次日 06:00 确定。'
- return `<div class="row"><h2>实时打卡</h2><small id="time">${day===db.today?clock(d.getHours()*60+d.getMinutes()):day}</small></div>
- <div class="pairs">${button('sleep')}${button('wake')}</div>
- <div class="pairs three">${meals.map(button).join('')}</div>
- <div class="help">${tip||(day===db.today?'三餐全天可打，按钮下方为满分时段。':'历史实时打卡不可修改。')}
- ${mobile&&!Rixu.access()?'<button class="link" onclick="rules()">前往设置</button>':''}</div>`
+ return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+marks[key]+'"/></svg>'
 }
+function leafScore(row,scores){
+ const n=Object.keys(scores),vals=Object.values(scores),value=totalScore(scores,row.legacy).toFixed(1)
+ return `<section class="card leafScore">
+ <div class="meter"><svg viewBox="0 0 180 166"><defs><linearGradient id="arcInk" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#09503f"/><stop offset="1" stop-color="#6db77a"/></linearGradient></defs>
+ <g fill="none" stroke-width="10" stroke-linecap="round"><path id="arch" d="M50 152A77 77 0 1 1 130 152" stroke="#ede6d3"/><path id="growth" d="M50 152A77 77 0 1 1 130 152" stroke="url(#arcInk)"/></g>
+ <path fill="#9dbf8a" d="M145 26Q146 8 162 9Q161 25 145 26"/><path fill="#cad9ac" d="M144 24Q133 12 142 3Q150 13 144 24"/></svg>
+ <div><small>${day===db.today?'今日':'当日'}综合</small><div><b class="score">${value}</b> 分</div><small id="leafCount"></small><span class="tag">${row.legacy?'旧版记录':db.days[day]?'已记录':'待记录'}</span></div></div>
+ <div class="leafRadar"><div class="row"><b>六维雷达</b><button onclick="rules()" class="link">权重 ›</button></div>${radar(n,vals)}</div>
+ <div class="legend">${n.map((name,i)=>`<span><i></i>${esc(name)}<strong>${vals[i]}</strong></span>`).join('')}</div></section>`
+}
+function syncMeter(row,scores){
+ const val=totalScore(scores,row.legacy),path=$('#growth'),len=path.getTotalLength()
+ path.style.strokeDasharray=len+' '+len
+ path.style.strokeDashoffset=len*(1-val/10)
+ path.style.opacity=val>0?1:0
+ const flags=Object.values(scores).map(v=>v>0)
+ if(!row.legacy){
+  const ev=row.events,mins=row.minutes
+  for(const [k,i] of durations){
+   const t=(row.timers||{})[k]
+   flags[i]=t&&+current()<t.end?2:mins[k]!=null||!!t
+   const bar=$('#bar-'+k)
+   if(bar)bar.style.width=Math.min(100,(t?elapsed(t)/60000:mins[k]||0)*100/(k==='read'?180:k==='play'?120:60))+'%'
+  }
+  const count=meals.filter(k=>ev[k]).length
+  flags[5]=count===3?true:count?2:false
+ }
+ $('#leafCount').textContent='完成 '+flags.filter(v=>v===true).length+' / '+flags.length+' 项'
+ all('.legend span').forEach((el,i)=>{
+  el.className=flags[i]===2?'partial':flags[i]?'full':''
+  el.querySelector('strong').textContent=Object.values(scores)[i]
+ })
+}
+function liveButtons(){
+ const now=current(),minute=now.getHours()*60+now.getMinutes(),ev=(db.days[day]||blank()).events
+ const today=day===db.today,access=!mobile||Rixu.access()
+ const next=today&&meals.find(k=>!ev[k]&&minute>=360&&minute<=slots[k][4])
+ function cell(k){
+  const meal=meals.includes(k),auto=mobile&&!meal,s=ev[k],enabled=!auto&&!s&&target(k,now)===day
+  const info=s?clock(s.t):auto?(!access?'未授权':today?'自动检测':'无记录'):enabled?'打卡':'未打卡'
+  const hint=s?liveScore(k,s)+' 分':meal?'全天可打':auto?(k==='wake'?'亮屏 3 分':'亮屏 5 分'):k==='wake'?'06–12时':'20–06时'
+  return `<button class="stamp ${s?'done':next===k?'soon':''}" ${enabled?'data-stamp="'+k+'"':'disabled'} title="${titles[k]}"><i>${glyph(k,20)}</i><b>${titles[k]}</b><span>${info}</span><small>${hint}</small></button>`
+ }
+ const plans=(db.plans||{})[day]||[],left=plans.filter(x=>!x.done).length
+ let key=next||(!today?'pen':left?'plan':'read')
+ let label=next?titles[next]+'打卡':!today?'图文回顾':left?'还有 '+left+' 项待办':'记录今日时长'
+ let hint=next?clock(slots[next][3])+' – '+clock(slots[next][4])+' 满分':!today?'查看这一天的生活记录':left?'完成一项，划掉一项':'运动、学习与娱乐'
+ let action=next?'data-stamp="'+next+'"':!today?'onclick="document.getElementById(\'memories\').scrollIntoView()"':left?'onclick="go(day,3)"':'onclick="document.getElementById(\'timeCards\').scrollIntoView()"'
+ return `<div class="focusCard"><i>${glyph(key,28)}</i><div><small>${today?'下一步':'那一天'}</small><b>${label}</b><small>${hint}</small></div>
+ <button ${action}>${next?'立即打卡':'去查看'} ${glyph('arrow',16)}</button></div>
+ <section class="card stampCard"><div class="row"><h2>${today?'今日打卡':'当日打卡'}</h2><small id="time">${today?clock(now.getHours()*60+now.getMinutes()):day}</small></div>
+ <div class="stampGrid">${['sleep','wake',...meals].map(cell).join('')}</div>
+ ${!access?'<button class="link" onclick="rules()">开启作息自动检测 ›</button>':scanError?'<p>暂时无法读取亮屏记录</p>':''}</section>`
+}
+
 function daily(start){
  let old=db.days[day],row=old||blank(),scores=row.legacy?row.scores:calc(row),names=Object.keys(scores),vals=Object.values(scores)
  $('#view').innerHTML=`<div class="strip">${Array.from({length:7},(_,i)=>{let d=shift(start,i);return `<button class="day ${day===d?'current':''}" ${d>db.today?'disabled':''} onclick="go('${d}')"><small>周${'一二三四五六日'[i]}</small><b>${+d.slice(-2)}</b>${db.days[d]?'<i></i>':''}</button>`}).join('')}</div>
- <div class="grid">
- ${panel('综合评分',row.legacy?'旧版记录':old?'已记录':'待记录',totalScore(scores,row.legacy).toFixed(1),radar(names,vals),!!old)}
- <div class="card entry">${row.legacy?'<h2>旧版自评 · 只读</h2><p class="summary">'+esc(row.note)+'</p>':`<div id="live">${liveButtons()}</div>
- <div class="row head"><h2>时长汇报</h2><small>手填分钟或计时</small></div>
- ${durations.map(args=>timeRow(row,...args,scores)).join('')}
+ <div class="homeGrid">
+ ${leafScore(row,scores)}
+ <div class="entry${row.legacy?' archive card':''}">${row.legacy?'<h2>旧版自评 · 只读</h2><p class="summary">'+esc(row.note)+'</p>':`<div id="live">${liveButtons()}</div>
+ <div id="timeCards">${durations.map(args=>timeRow(row,...args,scores)).join('')}</div>
+ <section class="card journalCard"><div class="row"><h2>时长与随笔</h2><small>可在上方填写分钟数</small></div>
  <div class="help">计时可分段累计，次日 06:00 结算。结算前暂计 0 分。</div>
  <textarea maxlength="500" aria-label="随笔" placeholder="今天有什么值得记住？（选填）">${esc(row.note)}</textarea>
- <button class="primary" id="save">保存时长和随笔</button>`}</div></div>`
- plot(vals)
+ <button class="primary" id="save">保存时长和随笔</button></section>`}</div></div>`
+ plot(vals);syncMeter(row,scores)
  if(row.legacy)return
  $('#view').insertAdjacentHTML('beforeend','<div class="card history" id="memories"></div>')
  $('#memories').insertAdjacentHTML('beforebegin',energyView([day],true))
@@ -814,7 +971,7 @@ function daily(start){
   let p=draft();if(!p)return
   let next=calc({...row,...p}),v=Object.values(next)
   all('output').forEach((o,i)=>o.value=((row.timers||{})[durations[i][0]]||{}).end>+current()?'待定':next[durations[i][2]])
-  $('.score').textContent=totalScore(next).toFixed(1);plot(v)
+  $('.score').textContent=totalScore(next).toFixed(1);plot(v);syncMeter({...row,...p},next)
  }
  async function submit(k){
   if(writing)return
@@ -894,7 +1051,7 @@ function energyView(days,daily=false){
     ${r?`<details><summary>${r.low}–${r.high} 千卡 · 食物与分量</summary><p>${esc(r.detail)}</p></details>`:''}</div>`)
   }
  }
- if(!daily&&!count)return ''
+ if((!daily&&!count)||(daily&&!rows.length))return ''
  return `<section class="card food" id="energy"><div class="row"><h2>三餐能量</h2>${count?`<b>约 ${sum} 千卡</b>`:'<button class="run" onclick="settings()">API 设置</button>'}</div>
  <small>${count?`仅合计已估算的 ${count} 餐，供参考，不参与评分。`:'三餐打卡后，记录食物或照片即可估算。'}</small>${rows.join('')}</section>`
 }
@@ -961,7 +1118,7 @@ async function settings(){
  setupDialog.showModal()
 }
 selector.onchange=showProvider
-$('#apiButton').onclick=settings
+$('#apiButton').onclick=()=>{$('#personal').close();settings()}
 $('#changeProvider').onclick=settings
 setupDialog.onclose=()=>{$('#token').value=''}
 async function changeKey(clear){
